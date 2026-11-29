@@ -25,6 +25,7 @@ from . import config
 from .cards import CARD_LIBRARY, DECK_RECIPE, get_card
 from .models import (
     CardInstance,
+    FrozenLoadout,
     GameAction,
     GameEvent,
     GamePlayer,
@@ -104,6 +105,13 @@ def confirm_room(db: Session, code: str, user: User, rules_version: str) -> Game
     db.flush()
     players = sorted(room.players, key=lambda p: p.slot)
     if len(players) == 2 and all(p.confirmed for p in players):
+        # 要么双方都提交冻结构筑清单，要么都不用（回退内置配方），不允许混局
+        loadout_flags = [p.loadout_id is not None for p in players]
+        if loadout_flags[0] != loadout_flags[1]:
+            raise RuleError(
+                "loadout_mismatch",
+                "双方必须都提交出战清单，或都使用内置套牌，不能混用",
+            )
         _start_game(db, room, players)
     db.commit()
     db.refresh(room)
@@ -111,13 +119,30 @@ def confirm_room(db: Session, code: str, user: User, rules_version: str) -> Game
 
 
 def _start_game(db: Session, room: GameSession, players: list[GamePlayer]) -> None:
-    """双方确认同一规则版后开局：洗牌、起手 3 张、决定先手、进入第一回合。"""
+    """双方确认同一规则版后开局：洗牌、起手 3 张、决定先手、进入第一回合。
+
+    若玩家已提交冻结构筑清单，则按清单的主牌副本发牌（实体记录来源副本号，
+    备牌只保留在本场 FrozenLoadout 中、不实例化也不在对局中换入）；
+    否则回退到内置 20 张套牌配方（兼容无构筑台的旧流程/测试）。
+    """
     rng = secrets.SystemRandom()
     for player in players:
-        recipe = list(DECK_RECIPE)
-        rng.shuffle(recipe)
+        loadout = (
+            db.get(FrozenLoadout, player.loadout_id)
+            if player.loadout_id is not None
+            else None
+        )
+        if loadout is not None:
+            cards = json.loads(loadout.cards_json)
+            main_cards = [c for c in cards if c["zone"] == "main"]
+            # (battle_card_id, 来源副本号)；备牌不进牌堆
+            recipe = [(c["battle_card_id"], c["seq"]) for c in main_cards]
+            rng.shuffle(recipe)
+        else:
+            recipe = [(cid, None) for cid in list(DECK_RECIPE)]
+            rng.shuffle(recipe)
         # 前 3 张进手牌，其余进牌库
-        for idx, card_id in enumerate(recipe):
+        for idx, (card_id, source_seq) in enumerate(recipe):
             zone = "hand" if idx < config.START_HAND_SIZE else "deck"
             zone_index = idx if zone == "hand" else idx - config.START_HAND_SIZE
             db.add(
@@ -128,11 +153,12 @@ def _start_game(db: Session, room: GameSession, players: list[GamePlayer]) -> No
                     card_id=card_id,
                     zone=zone,
                     zone_index=zone_index,
+                    source_copy_seq=source_seq,
                 )
             )
         player.health = config.START_HEALTH
-        player.hand_size = config.START_HAND_SIZE
-        player.deck_size = len(recipe) - config.START_HAND_SIZE
+        player.hand_size = min(config.START_HAND_SIZE, len(recipe))
+        player.deck_size = max(0, len(recipe) - config.START_HAND_SIZE)
 
     # 关键：先 flush 让卡牌实体对事务内后续 SELECT 可见，否则抽牌会误判空牌堆
     db.flush()
@@ -476,6 +502,11 @@ def _finish_if_hero_down(db: Session, room: GameSession,
         details.append({"type": "game_over", "winner_slot": winner})
     room.status = "finished"
     room.finished_at = datetime.now(timezone.utc)
+    # 对局结束：释放该局占用的收藏副本（保留占用来源行，不删除）
+    from . import builder
+
+    released = builder.release_occupancies(db, room)
+    details.append({"type": "occupancies_released", "count": released})
 
 
 # ---------------------------------------------------------------- 查询辅助
@@ -596,6 +627,10 @@ def serialize_room(db: Session, room: GameSession, user: User) -> dict:
         "guest": names.get(1),
         "host_confirmed": players[0].confirmed if len(players) > 0 else False,
         "guest_confirmed": players[1].confirmed if len(players) > 1 else False,
+        "host_loadout_committed": bool(players[0].loadout_id)
+        if len(players) > 0 else False,
+        "guest_loadout_committed": bool(players[1].loadout_id)
+        if len(players) > 1 else False,
         "your_slot": your_slot,
     }
 

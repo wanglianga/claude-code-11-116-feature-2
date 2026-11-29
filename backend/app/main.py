@@ -9,6 +9,7 @@ from . import config
 from .database import engine as db_engine
 from .models import Base, User
 from .routers import auth as auth_router
+from .routers import builder as builder_router
 from .routers import game as game_router
 from .security import hash_password
 
@@ -49,6 +50,7 @@ app.add_middleware(
 )
 
 app.include_router(auth_router.router)
+app.include_router(builder_router.router)
 app.include_router(game_router.router)
 
 

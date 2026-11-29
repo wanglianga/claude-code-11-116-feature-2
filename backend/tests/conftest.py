@@ -11,11 +11,39 @@ from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import select  # noqa: E402
 
 from app.cards import get_card  # noqa: E402
-from app.database import SessionLocal  # noqa: E402
+from app.database import SessionLocal, engine as db_engine  # noqa: E402
 from app.main import app as fastapi_app  # noqa: E402
-from app.models import CardInstance, GamePlayer, GameSession  # noqa: E402
+from app.models import Base, CardInstance, GamePlayer, GameSession, User  # noqa: E402
 
 RULES = "1.0.0"
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _reset_schema():
+    """测试库可能残留旧版表结构；会话开始时整体重建，保证新列/新表存在。"""
+    Base.metadata.drop_all(bind=db_engine)
+    Base.metadata.create_all(bind=db_engine)
+    yield
+    Base.metadata.drop_all(bind=db_engine)
+    Base.metadata.create_all(bind=db_engine)
+
+
+@pytest.fixture(autouse=True)
+def _clean_tables_between_tests():
+    """每个用例前清空业务表并重建演示账号，杜绝占用/草稿等跨用例污染。"""
+    from app.security import hash_password
+
+    with db_engine.begin() as conn:
+        for table in reversed(Base.metadata.sorted_tables):
+            conn.execute(table.delete())
+    session = SessionLocal()
+    try:
+        for username, password in (("alice", "demo1234"), ("bob", "demo1234")):
+            session.add(User(username=username, password_hash=hash_password(password)))
+        session.commit()
+    finally:
+        session.close()
+    yield
 
 
 @pytest.fixture(scope="session")

@@ -17,6 +17,9 @@ LONG_POLL_INTERVAL = float(os.getenv("LONG_POLL_INTERVAL", "0.5"))
 # 动作事务遇到死锁/序列化冲突时的重试次数
 ACTION_MAX_RETRIES = int(os.getenv("ACTION_MAX_RETRIES", "3"))
 
+# 构筑台修复求解默认预算（毫秒）；预算结束只标候选与“未证最优”，不妄断无解
+REPAIR_BUDGET_MS = int(os.getenv("REPAIR_BUDGET_MS", "1500"))
+
 # 开局常量
 START_HEALTH = 6
 START_HAND_SIZE = 3

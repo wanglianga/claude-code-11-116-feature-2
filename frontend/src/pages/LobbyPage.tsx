@@ -12,6 +12,8 @@ export default function LobbyPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const openBuilder = () => navigate("/builder");
+
   async function createRoom() {
     setBusy(true);
     setError(null);
@@ -56,6 +58,10 @@ export default function LobbyPage() {
 
         <button className="primary big" onClick={createRoom} disabled={busy}>
           创建房间（房主）
+        </button>
+
+        <button className="secondary big" onClick={openBuilder} disabled={busy}>
+          进入构筑台（收藏 / 主牌 / 备牌 / 最小改动修复）
         </button>
 
         <form className="join-form" onSubmit={joinRoom}>

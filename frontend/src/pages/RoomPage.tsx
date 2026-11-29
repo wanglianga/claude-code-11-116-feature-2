@@ -64,14 +64,24 @@ export default function RoomPage() {
             title="房主"
             name={room?.host ?? "—"}
             confirmed={!!room?.host_confirmed}
+            loadout={!!room?.host_loadout_committed}
           />
           <span className="vs">VS</span>
           <PlayerChip
             title="客方"
             name={room?.guest ?? "等待加入…"}
             confirmed={!!room?.guest_confirmed}
+            loadout={!!room?.guest_loadout_committed}
           />
         </div>
+
+        <p className="muted small">
+          出战前先到
+          <button className="link-btn" onClick={() => navigate("/builder")}>
+            构筑台
+          </button>
+          组好主牌/备牌并提交到本房间；双方都提交清单（或都用内置套牌）才能开局。
+        </p>
 
         {error && <div className="error-banner">{error}</div>}
 
@@ -97,10 +107,12 @@ function PlayerChip({
   title,
   name,
   confirmed,
+  loadout,
 }: {
   title: string;
   name: string;
   confirmed: boolean;
+  loadout: boolean;
 }) {
   return (
     <div className={`player-chip ${confirmed ? "ready" : ""}`}>
@@ -108,6 +120,9 @@ function PlayerChip({
       <div className="player-name">{name}</div>
       <div className={`confirm-flag ${confirmed ? "ok" : "pending"}`}>
         {confirmed ? "✓ 已确认" : "未确认"}
+      </div>
+      <div className={`confirm-flag ${loadout ? "ok" : "pending"}`}>
+        {loadout ? "🎴 出战清单已锁定" : "未提交出战清单"}
       </div>
     </div>
   );

@@ -1,6 +1,11 @@
 import type {
   ActionInput,
+  BuilderMeta,
+  Draft,
+  DraftSummary,
+  FrozenLoadout,
   GameState,
+  RepairSuggestion,
   RoomOut,
   RuleErrorDetail,
   TokenOut,
@@ -129,6 +134,83 @@ export const api = {
       method: "POST",
       body: JSON.stringify(action),
     }),
+
+  // ---------------------------------------------------------------- 构筑台
+
+  builderMeta: () => request<BuilderMeta>("/api/builder/meta"),
+
+  collection: () =>
+    request<{ rules_version: string; copies: import("./types").CollectibleCopy[] }>(
+      "/api/builder/collection",
+    ),
+
+  createDraft: (name: string, leaderId: string, rulesSetId: string) =>
+    request<Draft>("/api/builder/drafts", {
+      method: "POST",
+      body: JSON.stringify({
+        name,
+        leader_id: leaderId,
+        rules_set_id: rulesSetId,
+      }),
+    }),
+
+  listDrafts: () =>
+    request<{ drafts: DraftSummary[] }>("/api/builder/drafts"),
+
+  getDraft: (id: number) => request<Draft>(`/api/builder/drafts/${id}`),
+
+  updateDraft: (
+    id: number,
+    patch: { name?: string; leader_id?: string; rules_set_id?: string },
+  ) =>
+    request<Draft>(`/api/builder/drafts/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    }),
+
+  moveCopy: (id: number, copySeq: number, targetZone: string) =>
+    request<Draft>(`/api/builder/drafts/${id}/move`, {
+      method: "POST",
+      body: JSON.stringify({ copy_seq: copySeq, target_zone: targetZone }),
+    }),
+
+  setLock: (id: number, copySeq: number, locked: boolean) =>
+    request<Draft>(`/api/builder/drafts/${id}/lock`, {
+      method: "POST",
+      body: JSON.stringify({ copy_seq: copySeq, locked }),
+    }),
+
+  replaceZones: (id: number, assignments: Record<number, string>) =>
+    request<Draft>(`/api/builder/drafts/${id}/zones`, {
+      method: "PUT",
+      body: JSON.stringify({ assignments }),
+    }),
+
+  conflicts: (id: number) =>
+    request<{ draft_id: number; legal: boolean; conflicts: import("./types").DraftConflict[] }>(
+      `/api/builder/drafts/${id}/conflicts`,
+    ),
+
+  repair: (id: number, budgetMs?: number) =>
+    request<RepairSuggestion>(`/api/builder/drafts/${id}/repair`, {
+      method: "POST",
+      body: JSON.stringify({ budget_ms: budgetMs ?? null }),
+    }),
+
+  confirmSuggestion: (draftId: number, suggestionId: number) =>
+    request<Draft>(
+      `/api/builder/drafts/${draftId}/suggestions/${suggestionId}/confirm`,
+      { method: "POST" },
+    ),
+
+  commitLoadout: (code: string, draftId: number, rulesVersion: string) =>
+    request<FrozenLoadout>(`/api/builder/rooms/${code}/loadout`, {
+      method: "POST",
+      body: JSON.stringify({ draft_id: draftId, rules_version: rulesVersion }),
+    }),
+
+  myLoadout: (code: string) =>
+    request<FrozenLoadout>(`/api/builder/rooms/${code}/loadout`),
 };
 
 // 每个动作生成唯一请求号：同一意图重试时复用，保证服务端幂等

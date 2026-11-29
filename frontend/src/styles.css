@@ -486,3 +486,323 @@ input:focus {
   width: 340px;
   text-align: center;
 }
+
+/* ===================== 构筑台 ===================== */
+.builder-page {
+  min-height: 100vh;
+  padding: 16px 24px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.builder-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.builder-topbar h1 {
+  margin: 0;
+}
+.topbar-actions {
+  display: flex;
+  gap: 10px;
+}
+.builder-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.builder-controls {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.control-group {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.control-group label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.control-group select {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  padding: 8px 10px;
+  min-width: 260px;
+}
+.rules-hint {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.cap-chip {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 2px 8px;
+}
+.control-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.legal-flag {
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 8px;
+}
+.legal-flag.ok {
+  color: #86efac;
+  background: rgba(34, 197, 94, 0.15);
+}
+.legal-flag.bad {
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.15);
+}
+
+/* 三区 */
+.builder-zones {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr;
+  gap: 14px;
+}
+.zone-column {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+  min-height: 320px;
+}
+.zone-column h2 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 16px;
+  margin-bottom: 10px;
+}
+.zone-count {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 13px;
+}
+.zone-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.drop-hint {
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  padding: 18px;
+  width: 100%;
+  text-align: center;
+}
+
+/* 副本卡片 */
+.builder-card {
+  width: 132px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-left-width: 4px;
+  border-radius: 10px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: grab;
+}
+.builder-card[draggable="false"] {
+  cursor: not-allowed;
+}
+.builder-card.cat-red { border-left-color: #ef4444; }
+.builder-card.cat-blue { border-left-color: #3b82f6; }
+.builder-card.cat-green { border-left-color: #22c55e; }
+.builder-card.cat-neutral { border-left-color: #94a3b8; }
+.builder-card.highlight {
+  box-shadow: 0 0 0 2px var(--gold), 0 0 16px rgba(234, 179, 8, 0.6);
+}
+.builder-card.locked {
+  background: linear-gradient(160deg, #3a3320, #2a2517);
+  border-color: var(--gold);
+}
+.builder-card.occupied {
+  outline: 2px dashed var(--warn);
+}
+.bc-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--muted);
+}
+.bc-rarity { color: var(--gold); font-weight: 700; }
+.bc-name { font-weight: 600; font-size: 14px; }
+.bc-cats { display: flex; gap: 4px; flex-wrap: wrap; }
+.bc-cat {
+  font-size: 11px;
+  background: rgba(59, 130, 246, 0.18);
+  border-radius: 6px;
+  padding: 1px 6px;
+}
+.bc-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: auto;
+}
+.bc-busy {
+  font-size: 10px;
+  color: var(--warn);
+  border: 1px solid var(--warn);
+  border-radius: 6px;
+  padding: 1px 5px;
+}
+.lock-btn {
+  background: none;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  border-radius: 6px;
+  font-size: 11px;
+  padding: 3px 6px;
+}
+.lock-btn.is-locked {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+
+/* 冲突面板 */
+.conflict-panel {
+  background: var(--panel);
+  border: 1px solid #5b3a4a;
+  border-radius: 12px;
+  padding: 12px 16px;
+}
+.conflict-panel.ok-banner {
+  border-color: var(--ok);
+  color: #86efac;
+}
+.conflict-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.conflict-panel ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.conflict-item {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  padding: 8px 12px;
+}
+.conflict-code {
+  font-family: monospace;
+  color: #fca5a5;
+  font-weight: 700;
+}
+
+/* 出战条 */
+.commit-bar {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+}
+
+/* 草稿列表 */
+.draft-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.draft-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  text-align: left;
+  color: var(--text);
+}
+.empty-drafts {
+  max-width: 560px;
+}
+
+/* 修复建议弹窗 */
+.repair-modal {
+  width: 680px;
+  max-width: 94vw;
+  max-height: 88vh;
+  overflow-y: auto;
+  text-align: left;
+}
+.repair-status {
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+.repair-status.optimal { background: rgba(34, 197, 94, 0.15); border: 1px solid var(--ok); }
+.repair-status.infeasible { background: rgba(239, 68, 68, 0.15); border: 1px solid var(--danger); }
+.repair-status.candidate,
+.repair-status.budget_exhausted { background: rgba(245, 158, 11, 0.15); border: 1px solid var(--warn); }
+.repair-metrics {
+  display: flex;
+  gap: 16px;
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+.repair-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.repair-step h3 { font-size: 14px; margin-bottom: 6px; }
+.repair-items {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.8;
+}
+.rarity-tag { color: var(--gold); }
+.final-check .ok-text { color: #86efac; }
+.final-check .err-text { color: #fca5a5; }
+.check-summary {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px;
+  font-size: 11px;
+  overflow-x: auto;
+  max-height: 180px;
+  overflow-y: auto;
+}
+.repair-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 16px;
+}

@@ -8,6 +8,8 @@
 5. 过期版本提交：409 且返回 current_state，服务端不改目标
 6. 长轮询：另一客户端动作后 poll 被唤醒并拿到新版本
 7. 合法策略机器人完整对局直到主角 <=0（含疲劳、守卫、互击、统一移亡）
+8. 构筑台：违规草稿 -> 冲突定位 -> 最小改动修复 -> 确认合法 -> 出战占用 ->
+   并发房间重复占用被拒 -> 实际发牌与冻结主牌一致 -> 终局释放
 """
 from __future__ import annotations
 
@@ -324,6 +326,143 @@ def play_turn(browser: Browser, code: str) -> dict:
     return cur
 
 
+def test_builder_flow(a: Browser, b: Browser) -> None:
+    """构筑台端到端：违规->修复->出战占用->并发拒绝->发牌一致->终局释放。"""
+    meta = a.client.get("/api/builder/meta", headers=a.headers).json()
+    check("构筑元数据含领队与规则集",
+          meta["leaders"] and meta["rule_sets"] and meta["rules_version"] == RULES)
+    coll = a.client.get("/api/builder/collection", headers=a.headers).json()["copies"]
+    check("收藏副本号唯一且稀有度非负",
+          len({c["seq"] for c in coll}) == len(coll)
+          and all(c["rarity"] >= 0 for c in coll))
+
+    def legal_assignment(br: Browser):
+        seqs = [c["seq"] for c in br.client.get(
+            "/api/builder/collection", headers=br.headers).json()["copies"]]
+        assign = {s: "collection" for s in seqs}
+        for s in (6, 7, 8, 13):  # 碧波卫x3 + 紫电骑士(红/蓝)
+            assign[s] = "main"
+        assign[21] = "side"      # 原石傀儡(中立)
+        return assign, seqs
+
+    # alice 先造一个违规草稿（两张红牌超红上限）
+    da = a.client.post("/api/builder/drafts",
+                       json={"name": "e2e-违规", "leader_id": "leader_red_feather",
+                             "rules_set_id": "rs_standard"},
+                       headers=a.headers).json()["id"]
+    seqs = [c["seq"] for c in a.client.get(
+        "/api/builder/collection", headers=a.headers).json()["copies"]]
+    bad = {s: "collection" for s in seqs}
+    for s in (1, 2, 6, 7):
+        bad[s] = "main"
+    bad[21] = "side"
+    draft = a.client.put(f"/api/builder/drafts/{da}/zones",
+                         json={"assignments": bad}, headers=a.headers).json()
+    check("不合法草稿可保存并返回冲突", not draft["legal"] and draft["conflicts"])
+    locate = a.client.get(f"/api/builder/drafts/{da}/conflicts",
+                          headers=a.headers).json()
+    check("冲突可定位相关副本",
+          all(isinstance(c["related_seqs"], list) for c in locate["conflicts"]))
+
+    sug = a.client.post(f"/api/builder/drafts/{da}/repair",
+                        json={"budget_ms": 2000}, headers=a.headers).json()
+    check("修复给出已证最优且含四步解释",
+          sug["optimality"] == "optimal"
+          and [s["step"] for s in sug["explanation"]]
+          == ["move_out", "cross_zone", "add_in", "final_check"])
+    fixed = a.client.post(
+        f"/api/builder/drafts/{da}/suggestions/{sug['id']}/confirm",
+        headers=a.headers).json()
+    check("确认建议后草稿合法且主4备1",
+          fixed["legal"]
+          and sum(1 for e in fixed["entries"] if e["zone"] == "main") == 4
+          and sum(1 for e in fixed["entries"] if e["zone"] == "side") == 1)
+
+    # 换领队后旧建议失效（求解中领队变化）
+    sug2 = a.client.post(f"/api/builder/drafts/{da}/repair",
+                         json={}, headers=a.headers).json()
+    a.client.patch(f"/api/builder/drafts/{da}",
+                   json={"leader_id": "leader_green_banner"}, headers=a.headers)
+    stale = a.client.post(
+        f"/api/builder/drafts/{da}/suggestions/{sug2['id']}/confirm",
+        headers=a.headers)
+    check("领队变化后确认旧建议被拒(409 stale)",
+          stale.status_code == 409
+          and stale.json()["detail"]["code"] == "suggestion_stale")
+    # 换回红翎并重新修复为合法
+    a.client.patch(f"/api/builder/drafts/{da}",
+                   json={"leader_id": "leader_red_feather"}, headers=a.headers)
+    sug3 = a.client.post(f"/api/builder/drafts/{da}/repair",
+                         json={}, headers=a.headers).json()
+    a.client.post(f"/api/builder/drafts/{da}/suggestions/{sug3['id']}/confirm",
+                  headers=a.headers)
+
+    # bob 合法草稿
+    dbob = b.client.post("/api/builder/drafts",
+                         json={"name": "e2e-b", "leader_id": "leader_red_feather",
+                               "rules_set_id": "rs_standard"},
+                         headers=b.headers).json()["id"]
+    bassign, _ = legal_assignment(b)
+    b.client.put(f"/api/builder/drafts/{dbob}/zones",
+                 json={"assignments": bassign}, headers=b.headers)
+
+    code = a.client.post("/api/rooms", json={"rules_version": RULES},
+                         headers=a.headers).json()["code"]
+    b.client.post("/api/rooms/join", json={"code": code, "rules_version": RULES},
+                  headers=b.headers)
+    r1 = a.client.post(f"/api/builder/rooms/{code}/loadout",
+                       json={"draft_id": da, "rules_version": RULES},
+                       headers=a.headers)
+    r2 = b.client.post(f"/api/builder/rooms/{code}/loadout",
+                       json={"draft_id": dbob, "rules_version": RULES},
+                       headers=b.headers)
+    check("双方出战核验通过并占用", r1.status_code == 200 and r2.status_code == 200)
+    dup = a.client.post(f"/api/builder/rooms/{code}/loadout",
+                        json={"draft_id": da, "rules_version": RULES},
+                        headers=a.headers)
+    check("重复提交清单被拒", dup.status_code == 422)
+
+    # 另一房间并发占用同一批副本 -> copies_busy，无部分占用
+    code2 = a.client.post("/api/rooms", json={"rules_version": RULES},
+                          headers=a.headers).json()["code"]
+    busy = a.client.post(f"/api/builder/rooms/{code2}/loadout",
+                         json={"draft_id": da, "rules_version": RULES},
+                         headers=a.headers)
+    check("并发房间重复占用被拒(409 copies_busy)",
+          busy.status_code == 409
+          and busy.json()["detail"]["code"] == "copies_busy")
+
+    a.client.post(f"/api/rooms/{code}/confirm",
+                  json={"rules_version": RULES}, headers=a.headers)
+    st = b.client.post(f"/api/rooms/{code}/confirm",
+                       json={"rules_version": RULES}, headers=b.headers).json()
+    check("双方确认后开局", st["status"] == "active")
+    sa = a.state(code)
+    me = next(p for p in sa["players"] if p["slot"] == sa["your_slot"])
+    check("实际发牌数等于冻结主牌(4)，备牌不实例化",
+          me["hand_count"] + me["deck_count"] == 4)
+
+    # 打到终局，验证占用释放但来源保留
+    final = st
+    for _ in range(40):
+        cur = a.state(code)
+        if cur["status"] == "finished":
+            final = cur
+            break
+        actor = a if cur["active_slot"] == cur["your_slot"] else b
+        final = play_turn(actor, code)
+        if final["status"] == "finished":
+            break
+    check("构筑房对局在限步内结束", final["status"] == "finished")
+    # 终局后同一草稿可在新房间再次出战（占用已释放）
+    code3 = a.client.post("/api/rooms", json={"rules_version": RULES},
+                          headers=a.headers).json()["code"]
+    again = a.client.post(f"/api/builder/rooms/{code3}/loadout",
+                          json={"draft_id": da, "rules_version": RULES},
+                          headers=a.headers)
+    check("终局释放后副本可再次出战", again.status_code == 200)
+
+
 def main() -> int:
     suffix = uuid.uuid4().hex[:8]
     name_a, name_b = f"e2e_a_{suffix}", f"e2e_b_{suffix}"
@@ -338,7 +477,6 @@ def main() -> int:
     test_idempotent_retry(a, b, code)
     test_stale_version(a, b, code)
     test_long_poll(a, b, code)
-
     # 完整对局：轮流行动直到结束（含疲劳与战斗致死）
     max_turns = 60
     final = a.state(code)
@@ -369,6 +507,10 @@ def main() -> int:
     print(f"最终生命：{[(p['username'], p['health']) for p in final['players']]}")
     print(f"winner_slot={final['winner_slot']} (-1=平局)，总版本={final['version']}")
     print(f"末轮事件类型：{[d['type'] for d in events[-8:]]}")
+
+    # 构筑台完整流程（独立房间，含占用/释放/并发拒绝）
+    print("\n---------------- 构筑台流程 ----------------")
+    test_builder_flow(a, b)
 
     print("\n================ 汇总 ================")
     if failures:

@@ -40,6 +40,8 @@ class RoomOut(BaseModel):
     guest: str | None
     host_confirmed: bool
     guest_confirmed: bool
+    host_loadout_committed: bool = False
+    guest_loadout_committed: bool = False
     your_slot: int | None
 
 
@@ -120,3 +122,42 @@ class ActionError(BaseModel):
     detail: str
     code: str
     current_state: GameStateOut | None = None
+
+
+# ---------- 构筑台 ----------
+Zone = Literal["collection", "main", "side"]
+
+
+class DraftCreateIn(BaseModel):
+    name: str = Field(min_length=1, max_length=64)
+    leader_id: str
+    rules_set_id: str
+
+
+class DraftMetaIn(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=64)
+    leader_id: str | None = None
+    rules_set_id: str | None = None
+
+
+class MoveCopyIn(BaseModel):
+    copy_seq: int = Field(ge=1)
+    target_zone: Zone
+
+
+class LockCopyIn(BaseModel):
+    copy_seq: int = Field(ge=1)
+    locked: bool
+
+
+class ZonesReplaceIn(BaseModel):
+    assignments: dict[int, Zone]
+
+
+class RepairIn(BaseModel):
+    budget_ms: int | None = Field(default=None, ge=1, le=10000)
+
+
+class LoadoutCommitIn(BaseModel):
+    draft_id: int
+    rules_version: str

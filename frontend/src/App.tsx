@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "./auth";
 import LoginPage from "./pages/LoginPage";
 import LobbyPage from "./pages/LobbyPage";
+import BuilderPage from "./pages/BuilderPage";
 import RoomPage from "./pages/RoomPage";
 import GamePage from "./pages/GamePage";
 
@@ -21,6 +22,14 @@ export default function App() {
         element={
           <RequireAuth>
             <LobbyPage />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/builder"
+        element={
+          <RequireAuth>
+            <BuilderPage />
           </RequireAuth>
         }
       />
